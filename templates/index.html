@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Real Time Object Detection</title>
+<style>
+  /* ========== THEME & COLORS ========== */
+  :root {
+    --bg: #f0f4f8;
+    --text: #0f172a;
+    --card: #ffffff;
+    --muted: #64748b;
+    --primary: #2563eb;        /* main blue */
+    --secondary: #10b981;      /* green accent */
+    --shadow: 0 6px 20px rgba(0,0,0,.08);
+    --shadow-hover: 0 10px 30px rgba(0,0,0,.12);
+  }
+  body.dark {
+    --bg: #0b1020;
+    --text: #e5e7eb;
+    --card: #121931;
+    --muted: #a5b4fc;
+    --shadow: 0 6px 20px rgba(0,0,0,.5);
+    --shadow-hover: 0 10px 30px rgba(0,0,0,.7);
+  }
+
+  /* ========== BASE ========== */
+  html,body{height:100%;margin:0;}
+  body{
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+    background: var(--bg); color: var(--text);
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+  .page{ max-width: 900px; margin: 28px auto; padding: 0 16px; }
+
+  /* ========== HEADER ========== */
+  .header{
+    display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:28px;
+  }
+<!--  .title {-->
+<!--    font-weight: 900;-->
+<!--    font-size: clamp(28px, 4vw, 42px);-->
+<!--    background: linear-gradient(90deg, #2563eb, #10b981);-->
+<!--    -webkit-background-clip: text;-->
+<!--    color: transparent;-->
+<!--    letter-spacing: 1px;-->
+<!--    text-transform: uppercase;-->
+<!--    text-shadow: 1px 1px 4px rgba(0,0,0,0.1);-->
+<!--    animation: fadeIn 1s ease forwards;-->
+<!--  }-->
+  .title {
+    font-weight: 900;
+    font-size: clamp(28px, 5vw, 48px);
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, var(--primary), #ff4b5c);
+    -webkit-background-clip: text;
+    color: transparent;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.7);
+    animation: fadeIn 1s ease forwards;
+  }
+
+  .controls{
+    position:absolute; right:24px; top:4px; display:flex; align-items:center; gap:8px;
+  }
+
+  /* ========== DARK MODE TOGGLE ========== */
+  .toggle{
+    display:inline-flex; align-items:center; gap:10px; font-weight:600; color:var(--muted);
+    user-select:none; cursor:pointer;
+  }
+  .switch{
+    width:46px; height:26px; background:rgba(148,163,184,.35); border-radius:999px; padding:3px; position:relative; transition:.2s;
+  }
+  .switch::after{
+    content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%;
+    background:#fff; transition:.25s; box-shadow:0 2px 6px rgba(0,0,0,.2);
+  }
+  body.dark .switch{ background:rgba(124,58,237,.6);}
+  body.dark .switch::after{ transform: translateX(20px); }
+
+  /* ========== STACKED BOXES ========== */
+  .stack{
+    display:flex; flex-direction:column; gap:22px;
+  }
+  .card{
+    background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
+    transition: transform .3s ease, box-shadow .3s ease, opacity .6s ease;
+    opacity:0;
+    animation: fadeIn 0.7s forwards;
+  }
+  .card:hover{ transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+  .card-header{
+    padding:14px 18px; text-align:center; font-weight:800;
+    color:white; letter-spacing:.3px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    border-top-left-radius:20px; border-top-right-radius:20px;
+  }
+  .card-body{ padding:18px; }
+
+  /* ========== BUTTONS ========== */
+  .btn{
+    width:100%; border:0; outline:0; cursor:pointer; border-radius:12px;
+    padding:12px 14px; font-weight:700; color:white; margin-top:12px;
+    background-image: linear-gradient(135deg, var(--primary), var(--secondary));
+    box-shadow: 0 6px 20px var(--primary);
+    position:relative; overflow:hidden;
+    transition: transform .2s, box-shadow .2s, filter .2s;
+  }
+  .btn:hover{
+    filter:brightness(1.1);
+    box-shadow: 0 10px 28px var(--primary);
+  }
+  .btn:active{ transform: translateY(1px) scale(.98); }
+  .btn::after{
+    content:""; position:absolute; top:0; left:-100%; width:100%; height:100%;
+    background: rgba(255,255,255,0.15); transition:left 0.3s;
+  }
+  .btn:hover::after{ left:0; }
+  .btn.secondary{ background-image: linear-gradient(135deg, #334155, #0ea5e9); }
+
+  /* ========== FILE INPUT ========== */
+  .file-wrap{ margin-top:8px; }
+  input[type="file"]{ display:none; }
+  .file-label{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%; padding:12px; border-radius:12px; cursor:pointer; font-weight:700;
+    color:white; background-image: linear-gradient(135deg, #0ea5e9, #6366f1);
+    box-shadow: 0 6px 20px var(--primary);
+    transition: all 0.2s ease;
+  }
+  .file-label:hover{ filter: brightness(1.05);}
+  .file-name{ margin-top:8px; font-size:13px; color:var(--muted); word-break:break-all; }
+
+  /* ========== SCROLL BOX ========== */
+  .scroll-box{ max-height:380px; overflow:auto; padding-right:6px; }
+  .scroll-box::-webkit-scrollbar{ width:8px; }
+  .scroll-box::-webkit-scrollbar-thumb{ background: linear-gradient(var(--primary), var(--secondary)); border-radius:8px; }
+
+  /* ========== LOADER ========== */
+  .loader{
+    position:absolute; inset:0; display:none; place-items:center; backdrop-filter: blur(1px);
+    background: rgba(0,0,0,.08);
+  }
+  .showloader .loader{ display:grid; }
+  .spinner{
+    width:38px; height:38px; border-radius:50%; border:4px solid rgba(255,255,255,.35);
+    border-top-color:#fff; animation: spin .9s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg);} }
+
+  /* ========== MEDIA & TEXT ========== */
+  .media{ width:100%; border-radius:12px; margin-top:14px; object-fit:contain; }
+  .muted{ color: var(--muted); font-size:13px; }
+  .counts { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* ========== ANIMATIONS ========== */
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);} }
+
+  /* ========== FOOTER ========== */
+  footer{
+    text-align:center; padding:12px; margin-top:30px;
+    font-size:13px; color:var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <!-- HEADER -->
+  <div class="header">
+    <h1 class="title">🦅 HΛWKΞYE</h1>
+    <div class="controls">
+      <label class="toggle" id="dm-toggle">
+        🌙 Dark Mode
+        <span class="switch"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- STACKED BOXES -->
+  <div class="stack">
+    <!-- Upload -->
+    <div class="card" id="card-upload">
+      <div class="card-header">Upload Image or Video</div>
+      <div class="card-body">
+        <form id="uploadForm" enctype="multipart/form-data">
+          <div class="file-wrap">
+                <label class="file-label" for="fileInput">Choose File</label>
+                <input id="fileInput" type="file" name="file" accept="image/*,video/*" required />
+                <div id="chosenName" class="file-name muted">No file chosen</div>
+          </div>
+          <!-- Dataset Selector -->
+          <div class="dataset-select" style="margin-top: 15px;">
+              <label for="datasetSelect" class="muted" style="font-weight:600;">Select Dataset:</label>
+              <select id="datasetSelect" name="dataset" style="
+                width:100%; padding:10px; margin-top:6px;
+                border-radius:12px; border:1px solid var(--muted);
+                background: var(--card); color: var(--text);
+                font-weight:600; transition:0.3s;">
+                <option value="coco" selected>COCO (General Objects)</option>
+                <option value="chess">Chess Pieces Dataset</option>
+              </select>
+          </div>
+
+          <!-- Model Selector -->
+          <div class="model-select" style="margin-top: 15px;">
+                <label for="modelSelect" class="muted" style="font-weight:600;">Select YOLO Model:</label>
+                <select id="modelSelect" name="model" style="
+                    width:100%; padding:10px; margin-top:6px;
+                    border-radius:12px; border:1px solid var(--muted);
+                    background: var(--card); color: var(--text);
+                    font-weight:600; transition:0.3s;">
+                    <option value="yolov8n.pt">YOLOv8n (Nano - Fastest)</option>
+                    <option value="yolov8s.pt" selected>YOLOv8s (Small - Balanced)</option>
+                    <option value="yolov8m.pt">YOLOv8m (Medium - Accurate)</option>
+                    <option value="yolov8l.pt">YOLOv8l (Large - Very Accurate)</option>
+                    <option value="yolov8x.pt">YOLOv8x (X-Large - Most Accurate)</option>
+                </select>
+          </div>
+
+
+
+          <button class="btn" type="submit">Detect</button>
+        </form>
+      </div>
+      <div class="loader"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Webcam -->
+    <div class="card" id="card-webcam">
+      <div class="card-header">Live Webcam Detection</div>
+      <div class="card-body">
+        <img id="liveWebcam" class="media" style="display:none;" alt="Live webcam stream" />
+        <button id="startLiveWebcam" class="btn">Start Webcam</button>
+        <button id="stopLiveWebcam" class="btn secondary" disabled>Stop Webcam</button>
+      </div>
+    </div>
+
+    <!-- Uploaded Files -->
+    <div class="card">
+      <div class="card-header">Uploaded Files</div>
+      <div class="card-body scroll-box" id="uploadedFiles">
+        <p class="muted">No file uploaded yet.</p>
+      </div>
+    </div>
+
+    <!-- Detection Results -->
+    <div class="card" id="card-results">
+      <div class="card-header">Detection Results</div>
+      <div class="card-body scroll-box" id="detectionResults">
+        <p class="muted">No results yet.</p>
+      </div>
+      <div class="loader"><div class="spinner"></div></div>
+    </div>
+
+    <!-- History -->
+    <div class="card" id="card-history">
+      <div class="card-header">History of Results</div>
+      <div class="card-body scroll-box" id="historyList">
+        <p class="muted">No history yet.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>Created by B. Murali Venkat | Mini Project 2025</footer>
+
+<!-- ========== SCRIPT ========== -->
+<script>
+  // ===== DATASET → MODEL MAPPING =====
+  const datasetModels = {
+    "coco": [
+      {value: "yolov8n.pt", text: "YOLOv8n (Nano - Fastest)"},
+      {value: "yolov8s.pt", text: "YOLOv8s (Small - Balanced)"},
+      {value: "yolov8m.pt", text: "YOLOv8m (Medium - Accurate)"},
+      {value: "yolov8l.pt", text: "YOLOv8l (Large - Very Accurate)"},
+      {value: "yolov8x.pt", text: "YOLOv8x (X-Large - Most Accurate)"},
+    ],
+    "chess": [
+      {value: "best (1).pt", text: "Chess Model (Custom Trained)"},
+    ]
+  };
+
+  const datasetSelect = document.getElementById("datasetSelect");
+  const modelSelect = document.getElementById("modelSelect");
+
+  // Update models dynamically when dataset changes
+  datasetSelect.addEventListener("change", () => {
+    const selectedDataset = datasetSelect.value;
+    const models = datasetModels[selectedDataset] || datasetModels["coco"];
+
+    // Clear existing options
+    modelSelect.innerHTML = "";
+
+    // Add new options
+    models.forEach(m => {
+      const option = document.createElement("option");
+      option.value = m.value;
+      option.textContent = m.text;
+      modelSelect.appendChild(option);
+    });
+  });
+
+  // Initialize model dropdown on page load
+  datasetSelect.dispatchEvent(new Event("change"));
+
+  // ===== DARK MODE =====
+  const setDM = (on) => {
+    document.body.classList.toggle('dark', on);
+    localStorage.setItem('dm', on ? '1' : '0');
+  };
+  document.getElementById('dm-toggle').addEventListener('click', () => {
+    setDM(!document.body.classList.contains('dark'));
+  });
+  setDM(localStorage.getItem('dm') === '1');
+
+  // ===== FILE INPUT =====
+  const chosenName = document.getElementById('chosenName');
+  const fileInput  = document.getElementById('fileInput');
+  fileInput.addEventListener('change', () => {
+    chosenName.textContent = fileInput.files[0] ? fileInput.files[0].name : 'No file chosen';
+  });
+
+  const fmtTime = () => new Date().toLocaleString();
+  const nameFromURL = (u) => decodeURIComponent(u.split('/').pop());
+  const showLoader = (cardId, show) => {
+    document.getElementById(cardId).classList.toggle('showloader', show);
+  };
+  const ensurePlaceholderGone = (id, text) => {
+    const el = document.getElementById(id);
+    if (el.innerHTML.includes(text)) el.innerHTML = "";
+  };
+
+  const appendMedia = (containerId, url, isResult=false, counts=null) => {
+    const cont = document.getElementById(containerId);
+    const isVideo = url.toLowerCase().endsWith('.mp4');
+    const filename = nameFromURL(url);
+
+    const wrapper = document.createElement('div');
+    const media = document.createElement(isVideo ? 'video' : 'img');
+    media.className = 'media';
+    media.style.objectFit = "contain";
+    if (isVideo) { media.controls = true; media.src = url; }
+    else { media.src = url; media.alt = filename; }
+
+    const meta = document.createElement('div');
+    meta.className = 'muted';
+    meta.innerHTML = `${filename} — ${fmtTime()}`;
+
+    wrapper.appendChild(media);
+    wrapper.appendChild(meta);
+
+    if (counts) {
+      const cDiv = document.createElement('div');
+      cDiv.className = 'counts';
+      cDiv.textContent = "Detections: " + Object.entries(counts).map(([cls, num]) => `${num} ${cls}`).join(", ");
+      wrapper.appendChild(cDiv);
+    }
+
+    if (isResult){
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.className = 'dl';
+      a.textContent = "Download";
+      actions.appendChild(a);
+      wrapper.appendChild(actions);
+    }
+
+    cont.appendChild(wrapper);
+  };
+
+  // ===== UPLOAD FLOW =====
+  document.getElementById("uploadForm").onsubmit = async function(e) {
+    e.preventDefault();
+    if (!fileInput.files[0]) return;
+    showLoader('card-results', true);
+    showLoader('card-upload', true);
+
+    const formData = new FormData(this);
+    formData.append("model", modelSelect.value);
+    formData.append("dataset", datasetSelect.value);
+
+    try {
+      const res = await fetch("/upload", { method: "POST", body: formData });
+      const data = await res.json();
+
+      ensurePlaceholderGone("uploadedFiles", "No file uploaded yet");
+      ensurePlaceholderGone("detectionResults", "No results yet");
+      ensurePlaceholderGone("historyList", "No history yet.");
+
+      if (data.upload_url) appendMedia("uploadedFiles", data.upload_url);
+      if (data.result_url) appendMedia("detectionResults", data.result_url, true, data.counts);
+      loadHistory();
+    } catch(err){
+      alert("Upload failed. Check server log.");
+    } finally {
+      showLoader('card-results', false);
+      showLoader('card-upload', false);
+      this.reset(); chosenName.textContent = "No file chosen";
+    }
+  };
+
+  // ===== HISTORY =====
+  async function loadHistory() {
+    try {
+      const res = await fetch("/history");
+      const data = await res.json();
+      const cont = document.getElementById("historyList");
+      cont.innerHTML = "";
+      if (!data.length) {
+        cont.innerHTML = "<p class='muted'>No history yet.</p>";
+        return;
+      }
+      data.forEach(item => appendMedia("historyList", item.result_url, true, item.counts));
+    } catch(err){
+      console.error("Failed to load history", err);
+    }
+  }
+  loadHistory();
+
+  // ===== WEBCAM =====
+  document.getElementById("startLiveWebcam").onclick = function() {
+    const webcamImg = document.getElementById("liveWebcam");
+    webcamImg.src = "/webcam/live";
+    webcamImg.style.display = "block";
+    document.getElementById("stopLiveWebcam").disabled = false;
+    document.getElementById("startLiveWebcam").disabled = true;
+  };
+  document.getElementById("stopLiveWebcam").onclick = function() {
+    const webcamImg = document.getElementById("liveWebcam");
+    webcamImg.src = "";
+    webcamImg.style.display = "none";
+    document.getElementById("stopLiveWebcam").disabled = true;
+    document.getElementById("startLiveWebcam").disabled = false;
+  };
+</script>
+</body>
+</html>

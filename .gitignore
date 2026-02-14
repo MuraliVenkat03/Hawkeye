@@ -1,0 +1,8 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pt
+.idea/
+static/uploads/
+static/results/
